@@ -1,0 +1,4 @@
+# Copie este arquivo para application-local.properties e preencha com suas credenciais
+spring.datasource.url=jdbc:mysql://localhost:3306/cambio_db?createDatabaseIfNotExist=true&serverTimezone=America/Sao_Paulo
+spring.datasource.username=seu_usuario
+spring.datasource.password=sua_senha
