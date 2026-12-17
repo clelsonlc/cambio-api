@@ -2,6 +2,7 @@ package br.com.clelson.cambioapi.repository;
 
 import br.com.clelson.cambioapi.model.OperacaoCambio;
 import org.springframework.data.jpa.repository.JpaRepository;
+
 import java.util.List;
 
 public interface OperacaoCambioRepository extends JpaRepository<OperacaoCambio, Long> {

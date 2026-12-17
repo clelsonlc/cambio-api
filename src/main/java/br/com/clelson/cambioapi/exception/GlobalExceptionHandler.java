@@ -1,6 +1,8 @@
 package br.com.clelson.cambioapi.exception;
 
 import br.com.clelson.cambioapi.dto.ErroResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -12,6 +14,9 @@ import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    // No topo da classe GlobalExceptionHandler:
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // 1. Captura erros de regra de negócio (ex: par de moedas inválido no CambioService)
     @ExceptionHandler(IllegalArgumentException.class)
@@ -46,6 +51,9 @@ public class GlobalExceptionHandler {
     // 3. Rede de segurança para erros técnicos não mapeados
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErroResponse> tratarErroGeral(Exception ex) {
+        // Passar 'ex' como último parâmetro imprime o stack trace completo apenas no log interno do servidor
+        log.error("Falha interna inesperada ao processar requisição", ex);
+
         ErroResponse erro = new ErroResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
                 "Erro Interno do Servidor",

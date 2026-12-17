@@ -32,6 +32,8 @@ class CambioServiceTest {
         // 1. Arrange (Preparação)
         // 1000.00 * 5.7500 = 5750.00 bruto | IOF (1.1%) = 63.25 | Líquido = 5686.75
         ConversaoRequest request = new ConversaoRequest("USD", "BRL", new BigDecimal("1000.00"));
+        // Configura o mock para retornar a própria entidade salva (evitando retorno null no log)
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         // 2. Act (Execução)
         ConversaoResponse response = cambioService.calcularConversao(request);
@@ -55,6 +57,8 @@ class CambioServiceTest {
         // Arrange
         // 100.00 * 6.1500 = 615.00 bruto | IOF (1.1%) = 6.765 -> arredonda HALF_EVEN para 6.76 | Líquido = 608.24
         ConversaoRequest request = new ConversaoRequest("eur", "brl", new BigDecimal("100.00"));
+        // Configura o mock para retornar a própria entidade salva (evitando retorno null no log)
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         // Act
         ConversaoResponse response = cambioService.calcularConversao(request);

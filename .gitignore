@@ -35,3 +35,6 @@ build/
 # Arquivos locais com credenciais sensíveis
 application-local.properties
 .env
+
+# Arquivos de log
+logs/
