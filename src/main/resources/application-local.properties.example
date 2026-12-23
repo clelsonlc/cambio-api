@@ -1,4 +1,11 @@
-# Copie este arquivo para application-local.properties e preencha com suas credenciais
-spring.datasource.url=jdbc:mysql://localhost:3306/cambio_db?createDatabaseIfNotExist=true&serverTimezone=America/Sao_Paulo
+# Copie este arquivo para application-local.properties e preencha com suas credenciais locais.
+# ATENÇÃO: Nunca versione o arquivo application-local.properties no Git.
+
+# Configurações do Banco de Dados Local (MySQL 8+)
+spring.datasource.url=jdbc:mysql://localhost:3306/cambio_db?createDatabaseIfNotExist=true&serverTimezone=America/Sao_Paulo&allowPublicKeyRetrieval=true&useSSL=false
 spring.datasource.username=seu_usuario
 spring.datasource.password=sua_senha
+
+# Integração com o Microsserviço de Cotações (usado apenas quando o perfil 'integracao' estiver ativo)
+# Para ativar: -Dspring-boot.run.profiles=local,integracao
+cotacao.service.url=http://localhost:8081

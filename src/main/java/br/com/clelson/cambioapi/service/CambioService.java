@@ -1,6 +1,7 @@
 package br.com.clelson.cambioapi.service;
 
 import br.com.clelson.cambioapi.client.CotacaoClient;
+import br.com.clelson.cambioapi.client.CotacaoMoeda;
 import br.com.clelson.cambioapi.dto.ConversaoRequest;
 import br.com.clelson.cambioapi.dto.ConversaoResponse;
 import br.com.clelson.cambioapi.model.OperacaoCambio;
@@ -37,9 +38,7 @@ public class CambioService {
         String origem = request.moedaOrigem().trim().toUpperCase(Locale.ROOT);
         String destino = request.moedaDestino().trim().toUpperCase(Locale.ROOT);
 
-        validarMoedas(origem, destino);
-
-        TipoOperacao tipoOperacao = identificarTipoOperacao(origem, destino);
+        TipoOperacao tipoOperacao = TipoOperacao.identificar(origem, destino);
         log.info("Iniciando conversão: tipo={}, origem={}, destino={}, valorOriginal={}",
                 tipoOperacao, origem, destino, request.valor());
 
@@ -48,22 +47,26 @@ public class CambioService {
 
         switch (tipoOperacao) {
             case VENDA -> {
-                BigDecimal cotacaoOrigemBrl = cotacaoClient.obterCotacaoEmBrl(origem);
-                taxaEfetiva = cotacaoOrigemBrl;
-                valorBrutoDestino = request.valor().multiply(cotacaoOrigemBrl);
+                // Cliente entrega moeda estrangeira -> Instituição COMPRA usando compraBrl
+                CotacaoMoeda cotacaoOrigem = cotacaoClient.obterCotacaoEmBrl(origem);
+                taxaEfetiva = cotacaoOrigem.compraBrl();
+                valorBrutoDestino = request.valor().multiply(cotacaoOrigem.compraBrl());
             }
             case COMPRA -> {
-                BigDecimal cotacaoDestinoBrl = cotacaoClient.obterCotacaoEmBrl(destino);
-                taxaEfetiva = BigDecimal.ONE.divide(cotacaoDestinoBrl, 6, RoundingMode.HALF_EVEN);
-                valorBrutoDestino = request.valor().divide(cotacaoDestinoBrl, 6, RoundingMode.HALF_EVEN);
+                // Cliente entrega BRL -> Instituição VENDE usando vendaBrl
+                CotacaoMoeda cotacaoDestino = cotacaoClient.obterCotacaoEmBrl(destino);
+                taxaEfetiva = BigDecimal.ONE.divide(cotacaoDestino.vendaBrl(), 6, RoundingMode.HALF_EVEN);
+                valorBrutoDestino = request.valor().divide(cotacaoDestino.vendaBrl(), 6, RoundingMode.HALF_EVEN);
             }
             case ARBITRAGEM -> {
-                BigDecimal cotacaoOrigemBrl = cotacaoClient.obterCotacaoEmBrl(origem);
-                BigDecimal valorIntermediarioBrl = request.valor().multiply(cotacaoOrigemBrl);
+                // 1ª perna: Cliente entrega Estrangeira Origem -> Instituição COMPRA (compraBrl)
+                CotacaoMoeda cotacaoOrigem = cotacaoClient.obterCotacaoEmBrl(origem);
+                BigDecimal valorIntermediarioBrl = request.valor().multiply(cotacaoOrigem.compraBrl());
 
-                BigDecimal cotacaoDestinoBrl = cotacaoClient.obterCotacaoEmBrl(destino);
-                valorBrutoDestino = valorIntermediarioBrl.divide(cotacaoDestinoBrl, 6, RoundingMode.HALF_EVEN);
-                taxaEfetiva = cotacaoOrigemBrl.divide(cotacaoDestinoBrl, 6, RoundingMode.HALF_EVEN);
+                // 2ª perna: Cliente compra Estrangeira Destino -> Instituição VENDE (vendaBrl)
+                CotacaoMoeda cotacaoDestino = cotacaoClient.obterCotacaoEmBrl(destino);
+                valorBrutoDestino = valorIntermediarioBrl.divide(cotacaoDestino.vendaBrl(), 6, RoundingMode.HALF_EVEN);
+                taxaEfetiva = cotacaoOrigem.compraBrl().divide(cotacaoDestino.vendaBrl(), 6, RoundingMode.HALF_EVEN);
             }
             default -> throw new IllegalStateException("Tipo de operação inesperado: " + tipoOperacao);
         }
@@ -90,26 +93,5 @@ public class CambioService {
                 .stream()
                 .map(ConversaoResponse::fromEntity)
                 .toList();
-    }
-
-    private void validarMoedas(String origem, String destino) {
-        if (MOEDA_NACIONAL.equals(origem) && MOEDA_NACIONAL.equals(destino)) {
-            log.warn("Tentativa de conversão entre moedas nacionais rejeitada: {} -> {}", origem, destino);
-            throw new IllegalArgumentException("Operação inválida: origem e destino não podem ser ambos moeda nacional (BRL).");
-        }
-        if (origem.equals(destino)) {
-            log.warn("Tentativa de conversão entre moedas idênticas rejeitada: {} -> {}", origem, destino);
-            throw new IllegalArgumentException("A moeda de origem e destino não podem ser iguais: " + origem);
-        }
-    }
-
-    private TipoOperacao identificarTipoOperacao(String origem, String destino) {
-        if (MOEDA_NACIONAL.equals(destino)) {
-            return TipoOperacao.VENDA;
-        }
-        if (MOEDA_NACIONAL.equals(origem)) {
-            return TipoOperacao.COMPRA;
-        }
-        return TipoOperacao.ARBITRAGEM;
     }
 }

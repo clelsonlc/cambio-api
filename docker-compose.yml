@@ -19,7 +19,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 30s # Evita falsos negativos durante a primeira inicialização do MySQL
+      start_period: 30s
 
   cambio-api:
     build: .
@@ -27,13 +27,14 @@ services:
     restart: unless-stopped
     depends_on:
       mysql-db:
-        condition: service_healthy # Só inicia a API depois que o MySQL estiver 100% pronto
+        condition: service_healthy
     ports:
       - "8080:8080"
     environment:
       DB_URL: jdbc:mysql://mysql-db:3306/cambio_db?createDatabaseIfNotExist=true&serverTimezone=America/Sao_Paulo&allowPublicKeyRetrieval=true&useSSL=false
       DB_USERNAME: ${DB_USERNAME:-cambio_user}
       DB_PASSWORD: ${DB_PASSWORD:-cambio123}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       COTACAO_SERVICE_URL: ${COTACAO_SERVICE_URL:-http://cotacao-service:8081}
     networks:
       - cambio-network
