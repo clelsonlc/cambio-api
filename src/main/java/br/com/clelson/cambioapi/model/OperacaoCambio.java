@@ -1,6 +1,13 @@
 package br.com.clelson.cambioapi.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -8,7 +15,6 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "operacoes_cambio")
 public class OperacaoCambio {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -19,10 +25,14 @@ public class OperacaoCambio {
     @Column(nullable = false, length = 3)
     private String moedaDestino;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private TipoOperacao tipoOperacao;
+
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal valorOriginal;
 
-    @Column(nullable = false, precision = 10, scale = 4)
+    @Column(nullable = false, precision = 12, scale = 6)
     private BigDecimal taxaAplicada;
 
     @Column(nullable = false, precision = 15, scale = 2)
@@ -34,14 +44,14 @@ public class OperacaoCambio {
     @Column(nullable = false)
     private LocalDateTime dataHoraOperacao;
 
-    // Construtor vazio obrigatório para o JPA
     public OperacaoCambio() {}
 
-    public OperacaoCambio(String moedaOrigem, String moedaDestino, BigDecimal valorOriginal,
-                          BigDecimal taxaAplicada, BigDecimal iofCalculado, BigDecimal valorFinal,
-                          LocalDateTime dataHoraOperacao) {
+    public OperacaoCambio(String moedaOrigem, String moedaDestino, TipoOperacao tipoOperacao,
+                          BigDecimal valorOriginal, BigDecimal taxaAplicada, BigDecimal iofCalculado,
+                          BigDecimal valorFinal, LocalDateTime dataHoraOperacao) {
         this.moedaOrigem = moedaOrigem;
         this.moedaDestino = moedaDestino;
+        this.tipoOperacao = tipoOperacao;
         this.valorOriginal = valorOriginal;
         this.taxaAplicada = taxaAplicada;
         this.iofCalculado = iofCalculado;
@@ -49,10 +59,10 @@ public class OperacaoCambio {
         this.dataHoraOperacao = dataHoraOperacao;
     }
 
-    // Getters
     public Long getId() { return id; }
     public String getMoedaOrigem() { return moedaOrigem; }
     public String getMoedaDestino() { return moedaDestino; }
+    public TipoOperacao getTipoOperacao() { return tipoOperacao; }
     public BigDecimal getValorOriginal() { return valorOriginal; }
     public BigDecimal getTaxaAplicada() { return taxaAplicada; }
     public BigDecimal getIofCalculado() { return iofCalculado; }

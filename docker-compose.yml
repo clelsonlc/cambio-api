@@ -5,16 +5,21 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: cambio_db
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root123}
+      MYSQL_USER: ${DB_USERNAME:-cambio_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-cambio123}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root123}
     ports:
-      - "3307:3306" # Expõe na porta 3307 do seu Windows para não conflitar com seu MySQL local (3306)
+      - "3307:3306" # Porta 3307 no host para não conflitar com o MySQL local (3306)
     volumes:
       - mysql_data:/var/lib/mysql
+    networks:
+      - cambio-network
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD:-root123}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-root123}"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s # Evita falsos negativos durante a primeira inicialização do MySQL
 
   cambio-api:
     build: .
@@ -27,8 +32,15 @@ services:
       - "8080:8080"
     environment:
       DB_URL: jdbc:mysql://mysql-db:3306/cambio_db?createDatabaseIfNotExist=true&serverTimezone=America/Sao_Paulo&allowPublicKeyRetrieval=true&useSSL=false
-      DB_USERNAME: root
-      DB_PASSWORD: ${DB_PASSWORD:-root123}
+      DB_USERNAME: ${DB_USERNAME:-cambio_user}
+      DB_PASSWORD: ${DB_PASSWORD:-cambio123}
+      COTACAO_SERVICE_URL: ${COTACAO_SERVICE_URL:-http://cotacao-service:8081}
+    networks:
+      - cambio-network
 
 volumes:
   mysql_data:
+
+networks:
+  cambio-network:
+    driver: bridge
