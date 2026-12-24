@@ -1,10 +1,10 @@
 package br.com.clelson.cambioapi.client;
 
+import br.com.clelson.cambioapi.config.CotacaoClientProperties;
 import br.com.clelson.cambioapi.exception.IntegracaoCotacaoException;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -15,11 +15,11 @@ import org.springframework.web.client.RestClientException;
 public class CotacaoRestClient implements CotacaoClient {
     private static final Logger log = LoggerFactory.getLogger(CotacaoRestClient.class);
     private final RestClient restClient;
+    private final String cotacaoUri;
 
-    public CotacaoRestClient(
-            RestClient.Builder builder,
-            @Value("${cotacao.service.url:http://localhost:8081}") String baseUrl) {
-        this.restClient = builder.baseUrl(baseUrl).build();
+    public CotacaoRestClient(RestClient.Builder builder, CotacaoClientProperties properties) {
+        this.restClient = builder.baseUrl(properties.url()).build();
+        this.cotacaoUri = properties.cotacaoUri();
     }
 
     @Override
@@ -34,7 +34,7 @@ public class CotacaoRestClient implements CotacaoClient {
 
     private @NonNull CotacaoMoeda getCotacaoMoeda(String codigoMoeda) {
         CotacaoMoeda cotacao = restClient.get()
-                .uri("/api/v1/cotacoes/{moeda}/brl", codigoMoeda)
+                .uri(cotacaoUri, codigoMoeda)
                 .retrieve()
                 .body(CotacaoMoeda.class);
         if (cotacao == null || cotacao.compraME() == null || cotacao.vendaME() == null)

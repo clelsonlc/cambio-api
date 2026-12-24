@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 
 @Component
-@Profile("!integracao")
+@Profile("!integracao & !awesomeapi")
 public class CotacaoStubClient implements CotacaoClient {
     private static final Logger log = LoggerFactory.getLogger(CotacaoStubClient.class);
 

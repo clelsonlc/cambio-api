@@ -16,7 +16,6 @@ public record CambioProperties(
         @Valid
         Iof iof
 ) {
-
     public record Iof(
             @NotNull(message = "A alíquota de IOF para compra de ME (app.cambio.iof.compra-me) é obrigatória")
             @DecimalMin(value = "0.0", inclusive = true, message = "A alíquota de compra de ME não pode ser negativa")

@@ -12,9 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -23,14 +21,9 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class CambioServiceTest {
@@ -90,8 +83,7 @@ class CambioServiceTest {
     @DisplayName("Deve realizar COMPRA (BRL -> USD) usando vendaME e alíquota de 1,10% sobre BRL")
     void deveRealizarCompraBrlParaUsdComSpread() {
         // Arrange:
-        // vendaME = 5.8000 | Taxa: 1 / 5.8000 = 0.17241379
-        // IOF (1.10% sobre 5800.00): 63.80 | Líquido BRL: 5800.00 - 63.80 = 5736.20
+        // vendaME = 5.8000 | IOF (1.10% sobre 5800.00): 63.80 | Líquido BRL: 5736.20
         // Líquido USD: 5736.20 / 5.8000 = 989.00
         ConversaoRequest request = new ConversaoRequest("BRL", "USD", new BigDecimal("5800.00"));
         when(cotacaoClient.obterCotacaoEmMoedaNacional("USD"))
@@ -105,7 +97,7 @@ class CambioServiceTest {
         assertEquals("BRL", response.moedaOrigem());
         assertEquals("USD", response.moedaDestino());
         assertEquals(TipoOperacao.COMPRA, response.tipoOperacao());
-        assertEquals(new BigDecimal("0.17241379"), response.taxaAplicada());
+        assertEquals(new BigDecimal("5.8000"), response.taxaAplicada());
         assertEquals(new BigDecimal("63.80"), response.iofCalculado());
         assertEquals(new BigDecimal("989.00"), response.valorFinal());
 

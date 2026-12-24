@@ -80,44 +80,41 @@ public class CambioService {
     // 1. Cliente vende ME -> Instituição COMPRA ME (usa ALIQUOTA_IOF_COMPRA_ME)
     private ResultadoOperacao comprarMoedaEstrangeira(String moedaEstrangeira, BigDecimal valorME) {
         CotacaoMoeda cotacao = cotacaoClient.obterCotacaoEmMoedaNacional(moedaEstrangeira);
-        BigDecimal taxa = cotacao.compraME();
 
-        BigDecimal valorBrutoMN = valorME.multiply(taxa);
+        BigDecimal valorBrutoMN = cotacao.converterParaMoedaNacional(valorME);
         BigDecimal iofMN = calcularIof(valorBrutoMN, properties.iof().compraMe());
         BigDecimal valorLiquidoMN = valorBrutoMN.subtract(iofMN).setScale(2, RoundingMode.HALF_EVEN);
 
-        return new ResultadoOperacao(valorBrutoMN, taxa, iofMN, valorLiquidoMN);
+        return new ResultadoOperacao(valorBrutoMN, cotacao.compraME(), iofMN, valorLiquidoMN);
     }
 
     // 2. Cliente compra ME -> Instituição VENDE ME (usa ALIQUOTA_IOF_VENDA_ME)
     private ResultadoOperacao venderMoedaEstrangeira(String moedaEstrangeira, BigDecimal valorBrutoMN) {
         CotacaoMoeda cotacao = cotacaoClient.obterCotacaoEmMoedaNacional(moedaEstrangeira);
-        BigDecimal taxa = BigDecimal.ONE.divide(cotacao.vendaME(), 8, RoundingMode.HALF_EVEN);
 
         BigDecimal iofMN = calcularIof(valorBrutoMN, properties.iof().vendaMe());
         BigDecimal valorLiquidoMN = valorBrutoMN.subtract(iofMN);
 
-        BigDecimal valorBrutoME = valorBrutoMN.divide(cotacao.vendaME(), 8, RoundingMode.HALF_EVEN);
-        BigDecimal valorLiquidoME = valorLiquidoMN.divide(cotacao.vendaME(), 2, RoundingMode.HALF_EVEN);
+        BigDecimal valorBrutoME = cotacao.converterParaMoedaEstrangeira(valorBrutoMN, 8);
+        BigDecimal valorLiquidoME = cotacao.converterParaMoedaEstrangeira(valorLiquidoMN, 2);
 
-        return new ResultadoOperacao(valorBrutoME, taxa, iofMN, valorLiquidoME);
+        return new ResultadoOperacao(valorBrutoME, cotacao.vendaME(), iofMN, valorLiquidoME);
     }
 
     // 3. Arbitragem:
-//    Perna 1: Instituição COMPRA ME origem -> gera MN líquido (descontado 1º IOF)
-//    Perna 2: Instituição VENDE ME destino usando o MN líquido da Perna 1 -> gera ME destino líquido (descontado 2º IOF)
+    //    Perna 1: Instituição COMPRA ME origem -> gera MN líquido (descontado 1º IOF)
+    //    Perna 2: Instituição VENDE ME destino usando o MN líquido da Perna 1 -> gera ME destino líquido (descontado 2º IOF)
     private ResultadoOperacao calcularArbitragem(String moedaOrigem, String moedaDestino, BigDecimal valorOrigem) {
         ResultadoOperacao pernaCompra = comprarMoedaEstrangeira(moedaOrigem, valorOrigem);
         ResultadoOperacao pernaVenda = venderMoedaEstrangeira(moedaDestino, pernaCompra.valorLiquidoDestino());
 
         BigDecimal iofTotalMN = pernaCompra.iofEmMoedaNacional().add(pernaVenda.iofEmMoedaNacional());
-        BigDecimal taxaEfetiva = pernaCompra.taxaEfetiva()
-                .multiply(pernaVenda.taxaEfetiva())
-                .setScale(6, RoundingMode.HALF_EVEN);
+        BigDecimal taxaCruzada = pernaCompra.taxaEfetiva()
+                .divide(pernaVenda.taxaEfetiva(), 6, RoundingMode.HALF_EVEN);
 
         return new ResultadoOperacao(
                 pernaVenda.valorBrutoDestino(),
-                taxaEfetiva,
+                taxaCruzada,
                 iofTotalMN,
                 pernaVenda.valorLiquidoDestino()
         );
