@@ -4,6 +4,6 @@ import java.math.BigDecimal;
 
 public record CotacaoMoeda(
         String moeda,
-        BigDecimal compraBrl, // Taxa que a instituição paga pela moeda (usada quando o cliente VENDE moeda estrangeira)
-        BigDecimal vendaBrl   // Taxa que a instituição cobra pela moeda (usada quando o cliente COMPRA moeda estrangeira)
+        BigDecimal compraME, // Taxa que a instituição paga pela moeda (usada quando o cliente VENDE moeda estrangeira)
+        BigDecimal vendaME   // Taxa que a instituição cobra pela moeda (usada quando o cliente COMPRA moeda estrangeira)
 ) {}

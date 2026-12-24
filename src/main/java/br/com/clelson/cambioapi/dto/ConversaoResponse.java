@@ -34,16 +34,16 @@ public record ConversaoResponse(
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
         LocalDateTime dataHoraOperacao
 ) {
-    public static ConversaoResponse fromEntity(OperacaoCambio entity) {
+    public static ConversaoResponse fromEntity(OperacaoCambio operacaoCambio) {
         return new ConversaoResponse(
-                entity.getMoedaOrigem(),
-                entity.getMoedaDestino(),
-                entity.getTipoOperacao(),
-                entity.getValorOriginal(),
-                entity.getTaxaAplicada(),
-                entity.getIofCalculado(),
-                entity.getValorFinal(),
-                entity.getDataHoraOperacao()
+                operacaoCambio.getMoedaOrigem(),
+                operacaoCambio.getMoedaDestino(),
+                operacaoCambio.getTipoOperacao(),
+                operacaoCambio.getValorOriginal(),
+                operacaoCambio.getTaxaAplicada(),
+                operacaoCambio.getIofCalculado(),
+                operacaoCambio.getValorFinal(),
+                operacaoCambio.getDataHoraOperacao()
         );
     }
 }

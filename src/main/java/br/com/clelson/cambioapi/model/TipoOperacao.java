@@ -13,16 +13,16 @@ public enum TipoOperacao {
         if (moedaOrigem == null || moedaDestino == null)
             throw new IllegalArgumentException("As moedas de origem e destino são obrigatórias.");
 
-        String origem = moedaOrigem.trim().toUpperCase(Locale.ROOT);
-        String destino = moedaDestino.trim().toUpperCase(Locale.ROOT);
+        moedaOrigem = moedaOrigem.trim().toUpperCase(Locale.ROOT);
+        moedaDestino = moedaDestino.trim().toUpperCase(Locale.ROOT);
 
-        if (MOEDA_NACIONAL.equals(origem) && MOEDA_NACIONAL.equals(destino))
+        if (MOEDA_NACIONAL.equals(moedaOrigem) && MOEDA_NACIONAL.equals(moedaDestino))
             throw new IllegalArgumentException("Operação inválida: origem e destino não podem ser ambos moeda nacional (BRL).");
-        if (origem.equals(destino))
-            throw new IllegalArgumentException("A moeda de origem e destino não podem ser iguais: " + origem);
-        if (MOEDA_NACIONAL.equals(destino))
+        if (moedaOrigem.equals(moedaDestino))
+            throw new IllegalArgumentException("A moeda de origem e destino não podem ser iguais: " + moedaOrigem);
+        if (MOEDA_NACIONAL.equals(moedaDestino))
             return VENDA;
-        if (MOEDA_NACIONAL.equals(origem))
+        if (MOEDA_NACIONAL.equals(moedaOrigem))
             return COMPRA;
         return ARBITRAGEM;
     }

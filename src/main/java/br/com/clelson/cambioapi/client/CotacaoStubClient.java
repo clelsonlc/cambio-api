@@ -13,7 +13,7 @@ public class CotacaoStubClient implements CotacaoClient {
     private static final Logger log = LoggerFactory.getLogger(CotacaoStubClient.class);
 
     @Override
-    public CotacaoMoeda obterCotacaoEmBrl(String codigoMoeda) {
+    public CotacaoMoeda obterCotacaoEmMoedaNacional(String codigoMoeda) {
         log.debug("[STUB] Consultando cotações (compra/venda) em BRL para: {}", codigoMoeda);
 
         return switch (codigoMoeda) {
