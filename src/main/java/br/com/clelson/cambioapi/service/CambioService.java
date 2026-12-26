@@ -23,113 +23,112 @@ import java.util.Locale;
 
 @Service
 public class CambioService {
-    private record ResultadoOperacao(
-            BigDecimal valorBrutoDestino,
-            BigDecimal taxaEfetiva,
-            BigDecimal iofEmMoedaNacional,
-            BigDecimal valorLiquidoDestino
-    ) {}
+  private static final Logger log = LoggerFactory.getLogger(CambioService.class);
+  private final CambioProperties properties;
+  private final OperacaoCambioRepository repository;
+  private final CotacaoClient cotacaoClient;
+  private final Clock clock;
+  public CambioService(Clock clock, CambioProperties properties, OperacaoCambioRepository repository, CotacaoClient cotacaoClient) {
+    this.clock = clock;
+    this.properties = properties;
+    this.repository = repository;
+    this.cotacaoClient = cotacaoClient;
+  }
 
-    private static final Logger log = LoggerFactory.getLogger(CambioService.class);
+  @Transactional
+  public ConversaoResponse calcularConversao(ConversaoRequest conversaoRequest) {
+    String moedaOrigem = conversaoRequest.moedaOrigem().trim().toUpperCase(Locale.ROOT);
+    String moedaDestino = conversaoRequest.moedaDestino().trim().toUpperCase(Locale.ROOT);
+    TipoOperacao tipoOperacao = TipoOperacao.identificar(moedaOrigem, moedaDestino);
 
-    private final CambioProperties properties;
-    private final OperacaoCambioRepository repository;
-    private final CotacaoClient cotacaoClient;
-    private final Clock clock;
+    log.info("Iniciando conversão: tipo={}, origem={}, destino={}, valorOriginal={}",
+        tipoOperacao, moedaOrigem, moedaDestino, conversaoRequest.valor());
 
-    public CambioService(Clock clock, CambioProperties properties, OperacaoCambioRepository repository, CotacaoClient cotacaoClient) {
-        this.clock = clock;
-        this.properties = properties;
-        this.repository = repository;
-        this.cotacaoClient = cotacaoClient;
-    }
+    ResultadoOperacao resultado = switch (tipoOperacao) {
+      case VENDA -> comprarMoedaEstrangeira(moedaOrigem, conversaoRequest.valor());
+      case COMPRA -> venderMoedaEstrangeira(moedaDestino, conversaoRequest.valor());
+      case ARBITRAGEM -> calcularArbitragem(moedaOrigem, moedaDestino, conversaoRequest.valor());
+    };
 
-    @Transactional
-    public ConversaoResponse calcularConversao(ConversaoRequest conversaoRequest) {
-        String moedaOrigem = conversaoRequest.moedaOrigem().trim().toUpperCase(Locale.ROOT);
-        String moedaDestino = conversaoRequest.moedaDestino().trim().toUpperCase(Locale.ROOT);
-        TipoOperacao tipoOperacao = TipoOperacao.identificar(moedaOrigem, moedaDestino);
+    OperacaoCambio operacao = new OperacaoCambio(
+        moedaOrigem,
+        moedaDestino,
+        tipoOperacao,
+        conversaoRequest.valor(),
+        resultado.taxaEfetiva(),
+        resultado.iofEmMoedaNacional(),
+        resultado.valorLiquidoDestino(),
+        LocalDateTime.now(clock)
+    );
 
-        log.info("Iniciando conversão: tipo={}, origem={}, destino={}, valorOriginal={}",
-                tipoOperacao, moedaOrigem, moedaDestino, conversaoRequest.valor());
+    OperacaoCambio operacaoSalva = repository.save(operacao);
+    log.info("Conversão concluída: id={}, tipo={}, iofTotalMN={}, valorFinal={}",
+        operacaoSalva.getId(), tipoOperacao, resultado.iofEmMoedaNacional(), resultado.valorLiquidoDestino());
 
-        ResultadoOperacao resultado = switch (tipoOperacao) {
-            case VENDA -> comprarMoedaEstrangeira(moedaOrigem, conversaoRequest.valor());
-            case COMPRA -> venderMoedaEstrangeira(moedaDestino, conversaoRequest.valor());
-            case ARBITRAGEM -> calcularArbitragem(moedaOrigem, moedaDestino, conversaoRequest.valor());
-        };
+    return ConversaoResponse.fromEntity(operacaoSalva);
+  }
 
-        OperacaoCambio operacao = new OperacaoCambio(
-                moedaOrigem,
-                moedaDestino,
-                tipoOperacao,
-                conversaoRequest.valor(),
-                resultado.taxaEfetiva(),
-                resultado.iofEmMoedaNacional(),
-                resultado.valorLiquidoDestino(),
-                LocalDateTime.now(clock)
-        );
+  // 1. Cliente vende ME -> Instituição COMPRA ME (usa ALIQUOTA_IOF_COMPRA_ME)
+  private ResultadoOperacao comprarMoedaEstrangeira(String moedaEstrangeira, BigDecimal valorME) {
+    CotacaoMoeda cotacao = cotacaoClient.obterCotacaoEmMoedaNacional(moedaEstrangeira);
 
-        OperacaoCambio operacaoSalva = repository.save(operacao);
-        log.info("Conversão concluída: id={}, tipo={}, iofTotalMN={}, valorFinal={}",
-                operacaoSalva.getId(), tipoOperacao, resultado.iofEmMoedaNacional(), resultado.valorLiquidoDestino());
+    BigDecimal valorBrutoMN = cotacao.converterParaMoedaNacional(valorME);
+    BigDecimal iofMN = calcularIof(valorBrutoMN, properties.iof().compraMe());
+    BigDecimal valorLiquidoMN = valorBrutoMN.subtract(iofMN).setScale(2, RoundingMode.HALF_EVEN);
 
-        return ConversaoResponse.fromEntity(operacaoSalva);
-    }
+    return new ResultadoOperacao(valorBrutoMN, cotacao.compraME(), iofMN, valorLiquidoMN);
+  }
 
-    // 1. Cliente vende ME -> Instituição COMPRA ME (usa ALIQUOTA_IOF_COMPRA_ME)
-    private ResultadoOperacao comprarMoedaEstrangeira(String moedaEstrangeira, BigDecimal valorME) {
-        CotacaoMoeda cotacao = cotacaoClient.obterCotacaoEmMoedaNacional(moedaEstrangeira);
+  // 2. Cliente compra ME -> Instituição VENDE ME (usa ALIQUOTA_IOF_VENDA_ME)
+  private ResultadoOperacao venderMoedaEstrangeira(String moedaEstrangeira, BigDecimal valorBrutoMN) {
+    CotacaoMoeda cotacao = cotacaoClient.obterCotacaoEmMoedaNacional(moedaEstrangeira);
 
-        BigDecimal valorBrutoMN = cotacao.converterParaMoedaNacional(valorME);
-        BigDecimal iofMN = calcularIof(valorBrutoMN, properties.iof().compraMe());
-        BigDecimal valorLiquidoMN = valorBrutoMN.subtract(iofMN).setScale(2, RoundingMode.HALF_EVEN);
+    BigDecimal iofMN = calcularIof(valorBrutoMN, properties.iof().vendaMe());
+    BigDecimal valorLiquidoMN = valorBrutoMN.subtract(iofMN);
 
-        return new ResultadoOperacao(valorBrutoMN, cotacao.compraME(), iofMN, valorLiquidoMN);
-    }
+    BigDecimal valorBrutoME = cotacao.converterParaMoedaEstrangeira(valorBrutoMN, 8);
+    BigDecimal valorLiquidoME = cotacao.converterParaMoedaEstrangeira(valorLiquidoMN, 2);
 
-    // 2. Cliente compra ME -> Instituição VENDE ME (usa ALIQUOTA_IOF_VENDA_ME)
-    private ResultadoOperacao venderMoedaEstrangeira(String moedaEstrangeira, BigDecimal valorBrutoMN) {
-        CotacaoMoeda cotacao = cotacaoClient.obterCotacaoEmMoedaNacional(moedaEstrangeira);
+    return new ResultadoOperacao(valorBrutoME, cotacao.vendaME(), iofMN, valorLiquidoME);
+  }
 
-        BigDecimal iofMN = calcularIof(valorBrutoMN, properties.iof().vendaMe());
-        BigDecimal valorLiquidoMN = valorBrutoMN.subtract(iofMN);
+  // 3. Arbitragem:
+  //    Perna 1: Instituição COMPRA ME origem -> gera MN líquido (descontado 1º IOF)
+  //    Perna 2: Instituição VENDE ME destino usando o MN líquido da Perna 1 -> gera ME destino líquido (descontado 2º IOF)
+  private ResultadoOperacao calcularArbitragem(String moedaOrigem, String moedaDestino, BigDecimal valorOrigem) {
+    ResultadoOperacao pernaCompra = comprarMoedaEstrangeira(moedaOrigem, valorOrigem);
+    ResultadoOperacao pernaVenda = venderMoedaEstrangeira(moedaDestino, pernaCompra.valorLiquidoDestino());
 
-        BigDecimal valorBrutoME = cotacao.converterParaMoedaEstrangeira(valorBrutoMN, 8);
-        BigDecimal valorLiquidoME = cotacao.converterParaMoedaEstrangeira(valorLiquidoMN, 2);
+    BigDecimal iofTotalMN = pernaCompra.iofEmMoedaNacional().add(pernaVenda.iofEmMoedaNacional());
+    BigDecimal taxaCruzada = pernaCompra.taxaEfetiva()
+        .divide(pernaVenda.taxaEfetiva(), 6, RoundingMode.HALF_EVEN);
 
-        return new ResultadoOperacao(valorBrutoME, cotacao.vendaME(), iofMN, valorLiquidoME);
-    }
+    return new ResultadoOperacao(
+        pernaVenda.valorBrutoDestino(),
+        taxaCruzada,
+        iofTotalMN,
+        pernaVenda.valorLiquidoDestino()
+    );
+  }
 
-    // 3. Arbitragem:
-    //    Perna 1: Instituição COMPRA ME origem -> gera MN líquido (descontado 1º IOF)
-    //    Perna 2: Instituição VENDE ME destino usando o MN líquido da Perna 1 -> gera ME destino líquido (descontado 2º IOF)
-    private ResultadoOperacao calcularArbitragem(String moedaOrigem, String moedaDestino, BigDecimal valorOrigem) {
-        ResultadoOperacao pernaCompra = comprarMoedaEstrangeira(moedaOrigem, valorOrigem);
-        ResultadoOperacao pernaVenda = venderMoedaEstrangeira(moedaDestino, pernaCompra.valorLiquidoDestino());
+  private BigDecimal calcularIof(BigDecimal baseMoedaNacional, BigDecimal aliquota) {
+    return baseMoedaNacional.multiply(aliquota).setScale(2, RoundingMode.HALF_EVEN);
+  }
 
-        BigDecimal iofTotalMN = pernaCompra.iofEmMoedaNacional().add(pernaVenda.iofEmMoedaNacional());
-        BigDecimal taxaCruzada = pernaCompra.taxaEfetiva()
-                .divide(pernaVenda.taxaEfetiva(), 6, RoundingMode.HALF_EVEN);
+  @Transactional(readOnly = true)
+  public List<ConversaoResponse> listarHistorico() {
+    log.debug("Consultando histórico completo de operações de câmbio");
+    return repository.findAll(Sort.by(Sort.Direction.DESC, "dataHoraOperacao"))
+        .stream()
+        .map(ConversaoResponse::fromEntity)
+        .toList();
+  }
 
-        return new ResultadoOperacao(
-                pernaVenda.valorBrutoDestino(),
-                taxaCruzada,
-                iofTotalMN,
-                pernaVenda.valorLiquidoDestino()
-        );
-    }
-
-    private BigDecimal calcularIof(BigDecimal baseMoedaNacional, BigDecimal aliquota) {
-        return baseMoedaNacional.multiply(aliquota).setScale(2, RoundingMode.HALF_EVEN);
-    }
-
-    @Transactional(readOnly = true)
-    public List<ConversaoResponse> listarHistorico() {
-        log.debug("Consultando histórico completo de operações de câmbio");
-        return repository.findAll(Sort.by(Sort.Direction.DESC, "dataHoraOperacao"))
-                .stream()
-                .map(ConversaoResponse::fromEntity)
-                .toList();
-    }
+  private record ResultadoOperacao(
+      BigDecimal valorBrutoDestino,
+      BigDecimal taxaEfetiva,
+      BigDecimal iofEmMoedaNacional,
+      BigDecimal valorLiquidoDestino
+  ) {
+  }
 }

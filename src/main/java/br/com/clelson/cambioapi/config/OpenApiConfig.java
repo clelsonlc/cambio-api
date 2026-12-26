@@ -7,12 +7,12 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class OpenApiConfig {
-    @Bean
-    public OpenAPI customOpenAPI() {
-        return new OpenAPI()
-                .info(new Info()
-                        .title("Câmbio API")
-                        .version("1.0")
-                        .description("API REST para cotação, conversão de moedas estrangeiras, cálculo de IOF e histórico de operações."));
-    }
+  @Bean
+  public OpenAPI customOpenAPI() {
+    return new OpenAPI()
+        .info(new Info()
+            .title("Câmbio API")
+            .version("1.0")
+            .description("API REST para cotação, conversão de moedas estrangeiras, cálculo de IOF e histórico de operações."));
+  }
 }

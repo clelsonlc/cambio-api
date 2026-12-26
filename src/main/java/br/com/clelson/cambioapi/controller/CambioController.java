@@ -20,36 +20,36 @@ import java.util.List;
 @RequestMapping("/api/v1/cambio")
 @Tag(name = "Câmbio", description = "Operações de conversão de moedas (Compra, Venda e Arbitragem) e consulta de histórico")
 public class CambioController {
-    private final CambioService cambioService;
+  private final CambioService cambioService;
 
-    public CambioController(CambioService cambioService) {
-        this.cambioService = cambioService;
-    }
+  public CambioController(CambioService cambioService) {
+    this.cambioService = cambioService;
+  }
 
-    @Operation(
-            summary = "Converter moedas",
-            description = "Realiza operação de Venda (Estrangeira -> BRL), Compra (BRL -> Estrangeira) ou Arbitragem (Estrangeira -> BRL -> Estrangeira), calculando o IOF e registrando no histórico."
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Conversão realizada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Dados de entrada inválidos ou par de moedas não permitido",
-                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
-            @ApiResponse(responseCode = "503", description = "Serviço externo de cotações indisponível",
-                    content = @Content(schema = @Schema(implementation = ErroResponse.class)))
-    })
-    @PostMapping("/converter")
-    public ResponseEntity<ConversaoResponse> converter(@RequestBody @Valid ConversaoRequest request) {
-        ConversaoResponse response = cambioService.calcularConversao(request);
-        return ResponseEntity.ok(response);
-    }
+  @Operation(
+      summary = "Converter moedas",
+      description = "Realiza operação de Venda (Estrangeira -> BRL), Compra (BRL -> Estrangeira) ou Arbitragem (Estrangeira -> BRL -> Estrangeira), calculando o IOF e registrando no histórico."
+  )
+  @ApiResponses(value = {
+      @ApiResponse(responseCode = "200", description = "Conversão realizada com sucesso"),
+      @ApiResponse(responseCode = "400", description = "Dados de entrada inválidos ou par de moedas não permitido",
+          content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+      @ApiResponse(responseCode = "503", description = "Serviço externo de cotações indisponível",
+          content = @Content(schema = @Schema(implementation = ErroResponse.class)))
+  })
+  @PostMapping("/converter")
+  public ResponseEntity<ConversaoResponse> converter(@RequestBody @Valid ConversaoRequest request) {
+    ConversaoResponse response = cambioService.calcularConversao(request);
+    return ResponseEntity.ok(response);
+  }
 
-    @Operation(
-            summary = "Listar histórico de operações",
-            description = "Retorna todas as operações de câmbio registradas, ordenadas da mais recente para a mais antiga."
-    )
-    @ApiResponse(responseCode = "200", description = "Histórico recuperado com sucesso")
-    @GetMapping("/historico")
-    public ResponseEntity<List<ConversaoResponse>> listarHistorico() {
-        return ResponseEntity.ok(cambioService.listarHistorico());
-    }
+  @Operation(
+      summary = "Listar histórico de operações",
+      description = "Retorna todas as operações de câmbio registradas, ordenadas da mais recente para a mais antiga."
+  )
+  @ApiResponse(responseCode = "200", description = "Histórico recuperado com sucesso")
+  @GetMapping("/historico")
+  public ResponseEntity<List<ConversaoResponse>> listarHistorico() {
+    return ResponseEntity.ok(cambioService.listarHistorico());
+  }
 }

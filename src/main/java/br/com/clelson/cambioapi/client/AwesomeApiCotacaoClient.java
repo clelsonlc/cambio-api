@@ -17,40 +17,42 @@ import java.util.Map;
 @Component
 @Profile("awesomeapi")
 public class AwesomeApiCotacaoClient implements CotacaoClient {
-    private static final Logger log = LoggerFactory.getLogger(AwesomeApiCotacaoClient.class);
-    private final RestClient restClient;
-    private final String cotacaoUri;
+  private static final Logger log = LoggerFactory.getLogger(AwesomeApiCotacaoClient.class);
+  private final RestClient restClient;
+  private final String cotacaoUri;
 
-    private record AwesomeApiItem(String code, BigDecimal bid, BigDecimal ask) {}
+  public AwesomeApiCotacaoClient(RestClient.Builder builder, AwesomeApiProperties properties) {
+    this.restClient = builder.baseUrl(properties.url()).build();
+    this.cotacaoUri = properties.cotacaoUri();
+  }
 
-    public AwesomeApiCotacaoClient(RestClient.Builder builder, AwesomeApiProperties properties) {
-        this.restClient = builder.baseUrl(properties.url()).build();
-        this.cotacaoUri = properties.cotacaoUri();
+  @Override
+  public CotacaoMoeda obterCotacaoEmMoedaNacional(String codigoMoeda) {
+    log.info("[HTTP - AwesomeAPI] Consultando cotação para a moeda: {}", codigoMoeda);
+    try {
+      return getCotacaoMoeda(codigoMoeda);
+    } catch (RestClientException ex) {
+      throw new IntegracaoCotacaoException("Erro ao comunicar com a AwesomeAPI para a moeda: " + codigoMoeda, ex);
     }
+  }
 
-    @Override
-    public CotacaoMoeda obterCotacaoEmMoedaNacional(String codigoMoeda) {
-        log.info("[HTTP - AwesomeAPI] Consultando cotação para a moeda: {}", codigoMoeda);
-        try {
-            return getCotacaoMoeda(codigoMoeda);
-        } catch (RestClientException ex) {
-            throw new IntegracaoCotacaoException("Erro ao comunicar com a AwesomeAPI para a moeda: " + codigoMoeda, ex);
-        }
-    }
+  private @NonNull CotacaoMoeda getCotacaoMoeda(String codigoMoeda) {
+    Map<String, AwesomeApiItem> resposta = restClient.get()
+        .uri(cotacaoUri, codigoMoeda)
+        .retrieve()
+        .body(new ParameterizedTypeReference<>() {
+        });
 
-    private @NonNull CotacaoMoeda getCotacaoMoeda(String codigoMoeda) {
-        Map<String, AwesomeApiItem> resposta = restClient.get()
-                .uri(cotacaoUri, codigoMoeda)
-                .retrieve()
-                .body(new ParameterizedTypeReference<>() {});
+    String chavePar = codigoMoeda + "BRL";
+    AwesomeApiItem item = (resposta == null) ? null : resposta.get(chavePar);
 
-        String chavePar = codigoMoeda + "BRL";
-        AwesomeApiItem item = (resposta != null) ? resposta.get(chavePar) : null;
+      if (item == null || item.bid() == null || item.ask() == null) {
+          throw new IntegracaoCotacaoException("Resposta incompleta ou moeda não encontrada na AwesomeAPI: " + codigoMoeda, null);
+      }
 
-        if (item == null || item.bid() == null || item.ask() == null) {
-            throw new IntegracaoCotacaoException("Resposta incompleta ou moeda não encontrada na AwesomeAPI: " + codigoMoeda, null);
-        }
+    return new CotacaoMoeda(codigoMoeda, item.bid(), item.ask());
+  }
 
-        return new CotacaoMoeda(codigoMoeda, item.bid(), item.ask());
-    }
+  private record AwesomeApiItem(String code, BigDecimal bid, BigDecimal ask) {
+  }
 }

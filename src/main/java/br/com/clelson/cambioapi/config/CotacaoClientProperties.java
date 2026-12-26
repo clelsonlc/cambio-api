@@ -7,9 +7,10 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "cotacao.service")
 public record CotacaoClientProperties(
-        @NotBlank(message = "A URL base do serviço de cotações (cotacao.service.url) é obrigatória")
-        String url,
+    @NotBlank(message = "A URL base do serviço de cotações (cotacao.service.url) é obrigatória")
+    String url,
 
-        @NotBlank(message = "O path do endpoint de cotações (cotacao.service.cotacao-uri) é obrigatório")
-        String cotacaoUri
-) {}
+    @NotBlank(message = "O path do endpoint de cotações (cotacao.service.cotacao-uri) é obrigatório")
+    String cotacaoUri
+) {
+}

@@ -13,22 +13,22 @@ import java.time.Clock;
 
 @Configuration
 public class AppConfig {
-    private static final Logger log = LoggerFactory.getLogger(AppConfig.class);
+  private static final Logger log = LoggerFactory.getLogger(AppConfig.class);
 
-    @Bean
-    public Clock clock() {
-        return Clock.systemDefaultZone();
-    }
+  @Bean
+  public Clock clock() {
+    return Clock.systemDefaultZone();
+  }
 
-    @Bean
-    @Scope("prototype")
-    public RestClient.Builder restClientBuilder() {
-        return RestClient.builder();
-    }
+  @Bean
+  @Scope("prototype")
+  public RestClient.Builder restClientBuilder() {
+    return RestClient.builder();
+  }
 
-    @Bean
-    public ApplicationRunner logProvedorCotacao(CotacaoClient cotacaoClient) {
-        return args -> log.info(">>> Provedor de cotações ativo: {} <<<",
-                cotacaoClient.getClass().getSimpleName());
-    }
+  @Bean
+  public ApplicationRunner logProvedorCotacao(CotacaoClient cotacaoClient) {
+    return args -> log.info(">>> Provedor de cotações ativo: {} <<<",
+        cotacaoClient.getClass().getSimpleName());
+  }
 }
